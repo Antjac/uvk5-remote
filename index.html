@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UV-K5 Remote</title>
+<meta name="theme-color" content="#2b302f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<style>
+:root {
+  --bg: #dfe3e1; --panel: #f2f4f2; --ink: #1c2422; --dim: #53605c; --line: #b9c2be;
+  --go: #0b6b57; --go-ink: #fff; --warn: #9a3412;
+  --body: #2b302f; --body-edge: #181c1b; --key: #3d4442; --key-top: #4a5250;
+  --key-ink: #f4f6f5; --fn: #ffb066;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141817; --panel: #1f2523; --ink: #e6ebe9; --dim: #9daaa5; --line: #39423f;
+    --go: #4fc3a5; --go-ink: #08211b; --warn: #ffb38a;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+
+header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+h1 { font-size: 18px; margin: 0; }
+#status { flex: 1 1 200px; color: var(--dim); }
+#connect {
+  background: var(--go); color: var(--go-ink); border: 0; border-radius: 6px;
+  padding: 9px 18px; font-weight: 600;
+}
+#notice {
+  margin: 16px auto 0; max-width: 1040px; width: calc(100% - 32px); padding: 10px 14px;
+  background: var(--panel); border: 1px solid var(--warn); border-radius: 6px; color: var(--warn);
+}
+main {
+  display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 24px;
+  max-width: 1080px; margin: 0 auto; padding: 20px; align-items: start;
+}
+@media (max-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+}
+
+/* Radio */
+.radio {
+  background: var(--body); border: 2px solid var(--body-edge); border-radius: 18px;
+  padding: 18px; color: var(--key-ink); --go: #ffb066;
+}
+.leds { display: flex; gap: 16px; margin-bottom: 10px; font-size: 13px; color: #b4bfbb; }
+.led::before {
+  content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+  margin-right: 6px; background: #59625f;
+}
+.led.on { color: #fff; }
+#led-rx.on::before { background: #35d96a; }
+#led-tx.on::before { background: #ff4b3e; }
+#led-torch.on::before { background: #fff3b0; }
+#led-sleep.on::before { background: #7db7ff; }
+#lcd {
+  /* LCD pixels are taller than wide. 4 x 5 was matched by eye against a real radio. */
+  display: block; box-sizing: content-box; width: calc(100% - 8px); aspect-ratio: 8 / 5;
+  image-rendering: pixelated; border: 4px solid #0c0f0e; border-radius: 6px; background: #0c0f0e;
+}
+.pad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.key {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 54px; padding: 4px; background: var(--key); border: 1px solid var(--body-edge);
+  border-top-color: var(--key-top); border-radius: 8px; color: var(--key-ink);
+  font-size: 18px; font-weight: 600; line-height: 1.2;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.sides .key { min-height: 42px; font-size: 14px; }
+.key small { font-size: 12px; font-weight: 400; color: var(--fn); }
+.key:hover:not(:disabled) { background: var(--key-top); }
+.key.down { background: #6a7471; }
+.key.long { background: var(--fn); color: #1c1206; }
+.key.long small { color: #1c1206; }
+
+/* Side column */
+.tools { display: grid; gap: 22px; }
+section h2 { font-size: 15px; margin: 0 0 8px; }
+section p { margin: 8px 0 0; font-size: 13px; color: var(--dim); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.field {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 8px 10px; min-width: 0;
+}
+#freq { width: 130px; font-variant-numeric: tabular-nums; }
+#fav-name { flex: 1 1 120px; width: 120px; }
+.btn {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px;
+}
+.btn:hover:not(:disabled) { border-color: var(--go); }
+.btn.main { background: var(--go); border-color: var(--go); color: var(--go-ink); font-weight: 600; }
+#favs { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
+#favs li { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); }
+#favs .tune {
+  flex: 1; min-width: 0; display: flex; gap: 12px; text-align: left;
+  background: none; border: 0; padding: 9px 4px;
+}
+#favs .tune:hover:not(:disabled) { color: var(--go); }
+#favs b { font-variant-numeric: tabular-nums; min-width: 72px; }
+#favs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#favs .del { background: none; border: 0; padding: 6px 8px; color: var(--dim); }
+#favs .del:hover { color: var(--warn); }
+.error { color: var(--warn) !important; }
+kbd {
+  font: 12px Consolas, monospace; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 4px; padding: 1px 5px;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>UV-K5 Remote</h1>
+  <div id="status" role="status">Not connected</div>
+  <button class="btn" id="install" hidden>Install app</button>
+  <button class="btn" id="other" hidden>Other port</button>
+  <button id="connect">Connect</button>
+</header>
+<div id="notice" role="alert" hidden></div>
+
+<main>
+  <div class="radio">
+    <div class="leds">
+      <span class="led" id="led-rx">RX</span>
+      <span class="led" id="led-tx">TX</span>
+      <span class="led" id="led-torch">Light</span>
+      <span class="led" id="led-sleep">Sleep</span>
+    </div>
+    <canvas id="lcd" width="128" height="64" role="img" aria-label="Radio screen"></canvas>
+    <div class="sides" id="sides"></div>
+    <div class="pad" id="pad"></div>
+  </div>
+
+  <div class="tools">
+    <section>
+      <h2>Tune</h2>
+      <form class="row" id="tune-form">
+        <input class="field" id="freq" inputmode="decimal" autocomplete="off" placeholder="145.500" aria-label="Frequency in MHz">
+        <span>MHz</span>
+        <button class="btn main needs-link">Tune</button>
+        <button class="btn needs-link" type="button" data-macro="F 3">VFO / memory</button>
+      </form>
+      <p id="tune-msg">The radio must be on its main screen, in VFO mode.</p>
+    </section>
+
+    <section>
+      <h2>Favourites</h2>
+      <form class="row" id="fav-form">
+        <input class="field" id="fav-name" maxlength="40" autocomplete="off" placeholder="Name" aria-label="Favourite name">
+        <button class="btn">Save frequency above</button>
+      </form>
+      <ul id="favs"></ul>
+    </section>
+
+    <section>
+      <h2>Shortcuts</h2>
+      <div class="row">
+        <button class="btn needs-link" data-macro="F 2">Swap A / B</button>
+        <button class="btn needs-link" data-macro="STAR+">Scan</button>
+        <button class="btn needs-link" data-macro="F 5">Spectrum</button>
+        <button class="btn needs-link" data-macro="F 6">TX power</button>
+        <button class="btn needs-link" data-macro="F 0">FM radio</button>
+        <button class="btn needs-link" data-macro="8+">Reverse</button>
+        <button class="btn needs-link" data-macro="F UP">Squelch +</button>
+        <button class="btn needs-link" data-macro="F DOWN">Squelch −</button>
+        <button class="btn needs-link" data-macro="F+">Keypad lock</button>
+      </div>
+      <p>These type the F4HWN key combinations, from the main screen.</p>
+    </section>
+
+    <section>
+      <h2>Screen</h2>
+      <div class="row">
+        <select class="field" id="palette" aria-label="Screen colour">
+          <option value="orange">Orange</option>
+          <option value="white">White</option>
+          <option value="green">Green</option>
+          <option value="blue">Blue</option>
+        </select>
+        <button class="btn" id="shot">Save screenshot</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Keyboard</h2>
+      <p><kbd>0</kbd>–<kbd>9</kbd> <kbd>*</kbd> <kbd>F</kbd> as on the radio, <kbd>↑</kbd> <kbd>↓</kbd>,
+        <kbd>Enter</kbd> Menu, <kbd>Esc</kbd> Exit, <kbd>PgUp</kbd> <kbd>PgDn</kbd> side keys.
+        Hold any key for a long press.</p>
+      <p>There is no PTT here: the firmware refuses it over the cable. Side keys and radio apps can
+        still transmit if you set them up to (1750 Hz tone, beacon).</p>
+    </section>
+  </div>
+</main>
+
+<script src="usb-port.js"></script>
+<script>
+'use strict';
+/* Speaks the F4HWN K5Viewer protocol (App/k5viewer.c, App/driver/keyboard.c):
+ *   PC -> radio   55 AA 00 00            keepalive
+ *                 AA 55 03|04 <key>      short | long key press
+ *   radio -> PC   Fx AA 55 02 <len BE> { <chunk> <8 bytes> }* 0A
+ *                 x = state flags; 128 chunks of 8 bytes make the 128x64 LCD, LSB left. */
+
+const BAUD = 38400;             // fixed on the Kenwood UART, ignored by USB-C
+const RADIO_VID = 0x36B7;       // USB-C port of the radio itself
+const KEEPALIVE_MS = 200;
+const HOLD_MS = 500;
+const REPEAT_MS = 40;            // polls the queue: waitForKey() sets the real pace
+const MAX_QUEUE = 40;
+const LCD_BYTES = 1024;
+const FLAG = { sleep: 1, tx: 2, rx: 4, torch: 8 };
+const KEY = {
+  0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9,
+  MENU: 10, UP: 11, DOWN: 12, EXIT: 13, STAR: 14, F: 15, SIDE2: 17, SIDE1: 18,
+};
+const PALETTES = {
+  orange: ['#ff9a3c', '#1d0f02'], white: ['#e9eeec', '#111514'],
+  green: ['#a9c47f', '#141c0a'], blue: ['#4aa8ff', '#020f1f'],
+};
+const $ = (id) => document.getElementById(id);
+
+/* Storage may be unavailable (private windows): the page works without it. */
+const load = (store, key) => { try { return window[store].getItem(key); } catch { return null; } };
+const save = (store, key, value) => { try { window[store].setItem(key, value); } catch { /* not kept */ } };
+
+// ---------------------------------------------------------------- frame parser
+class FrameParser {
+  constructor(onFrame, onChunk) {
+    this.onFrame = onFrame;
+    this.onChunk = onChunk;
+    this.reset();
+  }
+
+  reset() {
+    this.state = 'seek';
+    this.last = 0;
+    this.marker = 0;
+  }
+
+  push(bytes) { for (const b of bytes) this.byte(b); }
+
+  byte(b) {
+    switch (this.state) {
+      case 'seek':
+        if (b === 0xAA) { this.marker = this.last; this.state = 'sync'; }
+        break;
+      case 'sync':
+        if (b === 0x55) this.state = 'type';
+        else if (b === 0xAA) this.marker = 0xAA;
+        else this.state = 'seek';
+        break;
+      case 'type':
+        this.type = b;
+        this.state = 'lenHigh';
+        break;
+      case 'lenHigh':
+        this.length = b << 8;
+        this.state = 'lenLow';
+        break;
+      case 'lenLow':
+        this.length |= b;
+        this.payload = [];
+        if (this.length > 2048) this.state = 'seek';
+        else this.state = this.length ? 'payload' : 'end';
+        break;
+      case 'payload':
+        this.payload.push(b);
+        // Show each chunk at once: a full frame takes 0.3 s on the Kenwood cable.
+        if (this.type === 2 && this.length % 9 === 0 && this.payload.length % 9 === 0) {
+          const chunk = this.payload.slice(-9);
+          if (chunk[0] < 128) this.onChunk(chunk);
+        }
+        if (this.payload.length === this.length) this.state = 'end';
+        break;
+      case 'end':
+        this.state = 'seek';
+        if (b === 0x0A) this.deliver();
+        break;
+    }
+    this.last = b;
+  }
+
+  deliver() {
+    const { type, payload } = this;
+    const valid = type === 1 ? payload.length === LCD_BYTES
+      : type === 2 && payload.length % 9 === 0
+        && payload.every((value, i) => i % 9 !== 0 || value < 128);
+    if (!valid) return;
+    // Older firmware uses a plain FF marker that carries no flags.
+    const m = this.marker;
+    this.onFrame(type, payload, m >= 0xF0 && m < 0xFF ? m & 0x0F : 0);
+  }
+}
+
+// ------------------------------------------------------------------------- LCD
+const lcd = new Uint8Array(LCD_BYTES);
+/* The radio only sends what changed, so keep the picture across a page reload. */
+const kept = load('sessionStorage', 'lcd');
+if (kept) kept.split(',').slice(0, LCD_BYTES).forEach((v, i) => { lcd[i] = v; });
+
+const ctx = $('lcd').getContext('2d');
+let palette = load('localStorage', 'palette');
+if (!Object.hasOwn(PALETTES, palette)) palette = 'orange';
+let drawPending = false;
+
+function draw() {
+  drawPending = false;
+  const [back, ink] = PALETTES[palette];
+  ctx.fillStyle = back;
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.fillStyle = ink;
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 128; x++) {
+      if (lcd[y * 16 + (x >> 3)] & (1 << (x & 7))) ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+function requestDraw() {
+  if (!drawPending) { drawPending = true; requestAnimationFrame(draw); }
+}
+function showFlags(flags) {
+  for (const [name, bit] of Object.entries(FLAG)) $('led-' + name).classList.toggle('on', !!(flags & bit));
+}
+function onChunk(chunk) {
+  lcd.set(chunk.slice(1), chunk[0] * 8);
+  requestDraw();
+}
+function onFrame(type, payload, flags) {
+  if (type === 1) lcd.set(payload);   // type 2 is already drawn, chunk by chunk
+  showFlags(flags);
+  requestDraw();
+  if (link && !link.live) {
+    link.live = true;
+    clearTimeout(link.silence);
+    notice('');
+    refresh();
+  }
+}
+
+// ------------------------------------------------------------------------ link
+let link = null;       // { port, usb, live, writer, reader, closing, ... }
+let lastPort = null;   // reopened by itself when plugged back in
+let opening = false;
+/* Chrome on Android may not list USB serial devices: reach them through WebUSB there,
+ * and keep the system's own ports behind "Other port". */
+const hasSerial = 'serial' in navigator;
+const viaUsb = /Android/.test(navigator.userAgent) && 'usb' in navigator;
+
+function notice(text) { $('notice').textContent = text; $('notice').hidden = !text; }
+
+function refresh() {
+  const via = link && (link.usb ? 'USB-C' : 'serial cable');
+  $('status').textContent = opening ? 'Opening the port…'
+    : !link ? 'Not connected'
+      : link.live ? `Connected over ${via}` : `Port open (${via}), waiting for the radio…`;
+  $('connect').textContent = link ? 'Disconnect' : 'Connect';
+  $('connect').disabled = opening || !(hasSerial || viaUsb);
+  $('other').hidden = !(viaUsb && hasSerial) || opening || !!link;
+  document.querySelectorAll('.key, .needs-link, #favs .tune').forEach((b) => { b.disabled = !link; });
+}
+
+async function openPort(port) {
+  if (link || opening) return;
+  opening = true;
+  notice('');
+  refresh();
+  try {
+    await port.open({ baudRate: BAUD, bufferSize: 4096 });
+  } catch (error) {
+    opening = false;
+    refresh();
+    notice(`Could not open the port. ${viaUsb ? 'Unplug the cable, plug it back in and try again, or try Other port.'
+      : 'Close any other program using it (CHIRP, UV Studio), then try again.'} (${error.message})`);
+    return;
+  }
+  // The radio only sends over USB-C while DTR is set.
+  try { await port.setSignals({ dataTerminalReady: true, requestToSend: false }); } catch { /* some adapters have no DTR */ }
+  opening = false;
+  lastPort = port;
+  const current = link = {
+    port, usb: port.getInfo().usbVendorId === RADIO_VID,
+    live: false, closing: false, lastRx: 0, writer: port.writable.getWriter(), reader: null,
+  };
+  current.keepalive = setInterval(() => send(current, [0x55, 0xAA, 0, 0]), KEEPALIVE_MS);
+  current.silence = setTimeout(() => notice(port.getInfo().usbVendorId === undefined
+    ? 'This is not a USB port (COM1 is usually the motherboard\'s own), so the radio is probably not on it. '
+      + 'Disconnect, then pick the USB-SERIAL port of the cable, or the radio itself over USB-C.'
+    : 'The port is open but the radio sends nothing. Check that it is switched on, that the plug is pushed '
+    + 'fully in, that this is the right port, and that it runs F4HWN Fusion firmware.'), 5000);
+  refresh();
+  current.reading = readLoop(current);
+}
+
+async function send(current, bytes) {
+  // A stalled link must not pile up keepalives.
+  if (current.closing || (bytes[0] === 0x55 && current.writer.desiredSize <= 0)) return;
+  try { await current.writer.write(new Uint8Array(bytes)); } catch { closeLink(current, true); }
+}
+
+async function readLoop(current) {
+  const parser = new FrameParser(onFrame, onChunk);
+  // A UART glitch ends one stream; the port then offers a new one.
+  while (current.port.readable && !current.closing) {
+    current.reader = current.port.readable.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await current.reader.read();
+        if (done) break;
+        current.lastRx = performance.now();
+        parser.push(value);
+      }
+    } catch { parser.reset(); } finally { current.reader.releaseLock(); }
+  }
+  if (!current.closing) closeLink(current, true);
+}
+
+async function closeLink(current, lost) {
+  if (current.closing) return;
+  current.closing = true;
+  clearInterval(current.keepalive);
+  clearTimeout(current.silence);
+  stopKeys();
+  opening = true;      // no new connection until this port is really closed
+  if (link === current) link = null;
+  showFlags(0);
+  refresh();
+  try { await current.reader.cancel(); } catch { /* already gone */ }
+  await current.reading;
+  try { await current.writer.abort(); } catch { /* already gone */ }
+  try { current.writer.releaseLock(); } catch { /* already gone */ }
+  try { await current.port.close(); } catch { /* unplugged */ }
+  opening = false;
+  refresh();
+  notice(lost ? 'The connection was lost. Plug the cable back in, or press Connect.' : '');
+}
+
+$('connect').addEventListener('click', async () => {
+  $('connect').blur();
+  if (link) {
+    lastPort = null;
+    closeLink(link, false);
+    return;
+  }
+  choosePort(viaUsb ? UsbPort.request : () => navigator.serial.requestPort());
+});
+$('other').addEventListener('click', () => choosePort(() => navigator.serial.requestPort()));
+
+async function choosePort(request) {
+  let port;
+  try { port = await request(); } catch (error) {
+    if (error.name !== 'NotFoundError') notice(`The browser refused access to serial ports. (${error.message})`);
+    return;
+  }
+  openPort(port);
+}
+
+// ------------------------------------------------------------------------ keys
+/* The radio holds one injected key at a time, and a new one replaces it: leave each
+ * press time to finish. On the Kenwood cable, screen updates also block the radio's
+ * main loop for up to 300 ms: wait for the line to go quiet, within a limit. */
+const KEY_MS = 150, QUIET_MS = 90, BUSY_MS = 400, LONG_MS = 450;
+function waitForKey(sent, extra) {
+  const now = performance.now();
+  const busy = !link.usb && now - link.lastRx < QUIET_MS && now - sent < BUSY_MS + extra;
+  pump = busy ? setTimeout(waitForKey, 15, sent, extra) : 0;
+  if (!busy) nextKey();
+}
+let queue = [];
+let pump = 0;
+
+function press(...keys) {
+  if (!link || queue.length + keys.length > MAX_QUEUE) return false;
+  queue.push(...keys);
+  if (!pump) nextKey();
+  return true;
+}
+function nextKey() {
+  pump = 0;
+  const key = queue.shift();
+  if (!key || !link) return;
+  send(link, [0xAA, 0x55, key.long ? 4 : 3, KEY[key.name]]);
+  const extra = key.long ? LONG_MS : 0;
+  pump = setTimeout(waitForKey, KEY_MS + extra, performance.now(), extra);
+}
+function stopKeys() {
+  queue = [];
+  clearTimeout(pump);
+  pump = 0;
+  for (const name of [...held.keys()]) release(name, true);
+}
+/* "F 3" types F then 3; a trailing + means a long press. */
+const macro = (text) => press(...text.split(' ').map((k) => ({ name: k.replace('+', ''), long: k.endsWith('+') })));
+
+/* Shared by the mouse, touch and the keyboard: short on release, long once held.
+ * UP and DOWN repeat instead, to browse. */
+const held = new Map();
+const buttons = new Map();
+function hold(name) {
+  if (held.has(name) || !link) return;
+  const repeats = name === 'UP' || name === 'DOWN';
+  const state = { fired: repeats };
+  held.set(name, state);
+  buttons.get(name).classList.add('down');
+  if (repeats) press({ name, long: false });
+  state.timer = setTimeout(() => {
+    if (repeats) {
+      state.timer = setInterval(() => { if (!pump) press({ name, long: false }); }, REPEAT_MS);
+    } else {
+      state.fired = true;
+      buttons.get(name).classList.add('long');
+      press({ name, long: true });
+    }
+  }, HOLD_MS);
+}
+function release(name, cancelled) {
+  const state = held.get(name);
+  if (!state) return;
+  held.delete(name);
+  clearTimeout(state.timer);
+  clearInterval(state.timer);
+  buttons.get(name).classList.remove('down', 'long');
+  if (!state.fired && !cancelled) press({ name, long: false });
+}
+
+function addKey(parent, name, label, hint) {
+  const button = document.createElement('button');
+  button.className = 'key';
+  button.type = 'button';
+  button.append(label);
+  if (hint) {
+    const small = document.createElement('small');
+    small.textContent = hint;
+    button.append(small);
+  }
+  buttons.set(name, button);
+  button.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    button.setPointerCapture(e.pointerId);
+    hold(name);
+  });
+  button.addEventListener('pointerup', () => release(name));
+  button.addEventListener('pointercancel', () => release(name, true));
+  button.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Space or Enter on a focused key, and assistive technology.
+  button.addEventListener('click', (e) => { if (e.detail === 0) press({ name, long: false }); });
+  parent.append(button);
+}
+addKey($('sides'), 'SIDE1', 'Side 1');
+addKey($('sides'), 'SIDE2', 'Side 2');
+[['MENU', 'Menu'], ['UP', '▲'], ['DOWN', '▼'], ['EXIT', 'Exit'],
+  ['1', '1', 'Band'], ['2', '2', 'A/B'], ['3', '3', 'VFO/MR'], ['STAR', '*', 'Scan'],
+  ['4', '4', 'FC'], ['5', '5', 'Spectrum'], ['6', '6', 'Power'], ['0', '0', 'FM'],
+  ['7', '7', 'Apps'], ['8', '8', 'Reverse'], ['9', '9', 'Call'], ['F', 'F', 'Lock'],
+].forEach(([name, label, hint]) => addKey($('pad'), name, label, hint));
+
+// Clicking a button must not take the focus, or Enter would press it again.
+document.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+
+const PC_KEYS = {
+  Enter: 'MENU', Escape: 'EXIT', ArrowUp: 'UP', ArrowDown: 'DOWN',
+  '*': 'STAR', '#': 'F', f: 'F', F: 'F', PageUp: 'SIDE1', PageDown: 'SIDE2',
+};
+const down = new Map();   // physical key -> radio key, whatever the layout says on release
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || !link) return;
+  if (e.target.closest('input, select')) return;
+  if (e.key === 'Enter' && e.target.closest('button')) return;
+  const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+  // The digit row works unshifted on AZERTY too, except where it types * or #.
+  const name = Object.hasOwn(PC_KEYS, e.key) ? PC_KEYS[e.key]
+    : /^\d$/.test(e.key) ? e.key : digit && digit[1];
+  if (!name) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  down.set(e.code, name);
+  hold(name);
+});
+document.addEventListener('keyup', (e) => {
+  if (down.has(e.code)) { release(down.get(e.code)); down.delete(e.code); }
+});
+window.addEventListener('blur', () => {
+  down.clear();
+  for (const name of [...held.keys()]) release(name, true);
+});
+
+document.querySelectorAll('[data-macro]').forEach((b) => b.addEventListener('click', () => macro(b.dataset.macro)));
+
+// ----------------------------------------------------- tuning and favourites
+/* The radio takes six digits, i.e. whole kHz, then rounds to its own step. */
+function parseFrequency(text) {
+  const match = /^(\d{2,3})(?:[.,](\d{0,5}))?$/.exec(text.trim());
+  if (!match) return null;
+  const digits = match[1].padStart(3, '0') + (match[2] || '').padEnd(3, '0').slice(0, 3);
+  return Number(digits) >= 18000 ? digits : null;
+}
+const showFrequency = (digits) => `${Number(digits.slice(0, 3))}.${digits.slice(3)}`;
+
+function tuneMessage(text, isError) {
+  $('tune-msg').textContent = text;
+  $('tune-msg').classList.toggle('error', !!isError);
+}
+const BAD_FREQUENCY = 'Enter a frequency between 18 and 999.999 MHz, for example 145.500.';
+
+function tune(digits) {
+  if (press(...[...digits].map((name) => ({ name, long: false })))) {
+    tuneMessage(`Typing ${showFrequency(digits)} MHz. If the radio changes channel instead, press VFO / memory.`);
+  } else tuneMessage('Still typing the previous keys. Try again in a moment.', true);
+}
+$('tune-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const digits = parseFrequency($('freq').value);
+  if (!digits) tuneMessage(BAD_FREQUENCY, true);
+  else if (link) tune(digits);
+});
+
+let favourites;
+try { favourites = JSON.parse(load('localStorage', 'favourites')); } catch { /* unreadable: start over */ }
+if (!Array.isArray(favourites)) {
+  favourites = [{ name: '2 m FM calling', digits: '145500' }, { name: '70 cm FM calling', digits: '433500' }];
+}
+favourites = favourites.filter((f) => f && /^\d{6}$/.test(f.digits));
+
+function showFavourites() {
+  $('favs').replaceChildren(...favourites.map((fav, i) => {
+    const li = document.createElement('li');
+    const go = document.createElement('button');
+    go.className = 'tune';
+    const mhz = document.createElement('b');
+    mhz.textContent = showFrequency(fav.digits);
+    const name = document.createElement('span');
+    name.textContent = fav.name;
+    go.append(mhz, name);
+    go.addEventListener('click', () => tune(fav.digits));
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = 'Remove';
+    del.setAttribute('aria-label', `Remove ${showFrequency(fav.digits)} ${fav.name}`);
+    del.addEventListener('click', () => { favourites.splice(i, 1); keepFavourites(); });
+    li.append(go, del);
+    return li;
+  }));
+  refresh();
+}
+function keepFavourites() {
+  save('localStorage', 'favourites', JSON.stringify(favourites));
+  showFavourites();
+}
+$('fav-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const digits = parseFrequency($('freq').value);
+  if (!digits) { tuneMessage(BAD_FREQUENCY, true); return; }
+  favourites.push({ name: $('fav-name').value.trim(), digits });
+  $('fav-name').value = '';
+  keepFavourites();
+});
+
+// ---------------------------------------------------------------------- screen
+$('palette').value = palette;
+$('palette').addEventListener('change', (e) => {
+  palette = e.target.value;
+  save('localStorage', 'palette', palette);
+  requestDraw();
+});
+$('shot').addEventListener('click', () => {
+  draw();
+  const big = document.createElement('canvas');
+  big.width = 1024;
+  big.height = 640;
+  const out = big.getContext('2d');
+  out.imageSmoothingEnabled = false;
+  out.drawImage($('lcd'), 0, 0, 1024, 640);
+  const a = document.createElement('a');
+  a.href = big.toDataURL('image/png');
+  a.download = `uvk5-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.png`;
+  a.click();
+});
+window.addEventListener('pagehide', () => save('sessionStorage', 'lcd', lcd.join(',')));
+
+// ----------------------------------------------------------------------- start
+draw();
+showFavourites();
+if (hasSerial) {
+  navigator.serial.addEventListener('connect', (e) => { if (e.target === lastPort) openPort(lastPort); });
+}
+if (viaUsb) {
+  navigator.usb.addEventListener('connect', ({ device }) => {
+    const last = lastPort instanceof UsbPort && lastPort.device;
+    if (last && last.vendorId === device.vendorId && last.productId === device.productId) openPort(new UsbPort(device));
+  });
+}
+if (!hasSerial && !viaUsb) {
+  notice('This browser cannot reach serial ports. Open this page in Chrome on Android, or in Chrome '
+    + 'or Edge on a computer, from an https address, localhost or the file itself.');
+}
+
+// Installing needs https or localhost; opened as a file, the page just works uninstalled.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; $('install').hidden = false; });
+window.addEventListener('appinstalled', () => { $('install').hidden = true; });
+$('install').addEventListener('click', () => { installPrompt.prompt(); $('install').hidden = true; });
+</script>
+</body>
+</html>
